@@ -1,0 +1,19 @@
+# Maven / Java
+target/
+.mvn/
+mvnw
+mvnw.cmd
+*.class
+*.jar
+*.war
+*.ear
+*.log
+
+# VS Code / IDEs
+.vscode/
+.idea/
+*.iml
+
+# OS
+Thumbs.db
+.DS_Store

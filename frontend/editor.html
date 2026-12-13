@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZapLoja Studio — Editor da Loja</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --brand: #16a34a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      height: 56px;
+      background: #020617;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+    }
+    .logo { font-weight: 800; font-size: 18px; letter-spacing: -0.5px; }
+    .logo span { color: #22c55e; }
+    .actions { display: flex; gap: 10px; }
+    button, .btn {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button.secondary {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 340px 1fr 320px;
+      overflow: hidden;
+    }
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+    }
+    .sidebar.right {
+      border-right: none;
+      border-left: 1px solid var(--border);
+    }
+    h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 18px 0 10px;
+    }
+    h3:first-child { margin-top: 0; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, textarea, select {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    input[type="color"] { height: 38px; padding: 2px; cursor: pointer; }
+
+    /* Canvas central (preview mobile/desktop) */
+    .canvas-area {
+      background: #0b1120;
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .phone-frame {
+      width: 100%;
+      max-width: 440px;
+      background: #ffffff;
+      color: #111827;
+      border-radius: 24px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+      border: 6px solid #1e293b;
+      min-height: 680px;
+    }
+    .drop-zone {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .block-item {
+      border: 2px dashed transparent;
+      border-radius: 12px;
+      position: relative;
+      cursor: grab;
+      transition: all 0.15s ease;
+    }
+    .block-item:hover {
+      border-color: #3b82f6;
+    }
+    .block-item.dragging {
+      opacity: 0.45;
+      border-color: #22c55e;
+    }
+    .block-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #fff;
+      font-size: 10px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    /* Estilos dos blocos dentro do preview */
+    .pv-hero {
+      padding: 24px 18px;
+      color: #fff;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .pv-hero h2 { margin: 0 0 6px; font-size: 20px; }
+    .pv-hero p { margin: 0; font-size: 13px; opacity: 0.9; }
+    .pv-banner {
+      background: #fef3c7;
+      color: #92400e;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .pv-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 4px;
+    }
+    .pv-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+    }
+    .pv-card img {
+      width: 100%;
+      height: 100px;
+      object-fit: cover;
+      background: #f1f5f9;
+      display: block;
+    }
+    .pv-card-body { padding: 8px; }
+    .pv-card-title { font-weight: 700; font-size: 13px; margin: 0 0 4px; }
+    .pv-card-price { font-weight: 800; font-size: 13px; }
+    .pv-about {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      color: #475569;
+    }
+    .pv-footer {
+      text-align: center;
+      font-size: 12px;
+      color: #64748b;
+      padding: 14px;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    .layer-list { display: flex; flex-direction: column; gap: 6px; }
+    .layer-pill {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .prod-mini {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px;
+      background: #0f172a;
+      border-radius: 6px;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">Zap<span>Loja</span> Studio</div>
+    <div class="actions">
+      <button class="secondary" onclick="resetarLayout()">Restaurar padrão</button>
+      <button onclick="salvarTudo()">Salvar alterações</button>
+      <a class="btn" href="vitrine.html" target="_blank">Abrir Vitrine Pública ↗</a>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Coluna Esquerda: Identidade e Blocos -->
+    <aside class="sidebar">
+      <h3>Identidade da Loja</h3>
+      <label>Nome da Loja</label>
+      <input type="text" id="cfg-nome" oninput="atualizarPreview()" />
+
+      <label>Subtítulo / Slogan</label>
+      <input type="text" id="cfg-slogan" oninput="atualizarPreview()" />
+
+      <label>Banner Promocional</label>
+      <input type="text" id="cfg-banner" oninput="atualizarPreview()" />
+
+      <label>Texto "Sobre a Loja"</label>
+      <textarea rows="2" id="cfg-sobre" oninput="atualizarPreview()"></textarea>
+
+      <label>Cor Principal da Marca</label>
+      <input type="color" id="cfg-cor" oninput="atualizarPreview()" />
+
+      <label>WhatsApp do Lojista (DDI + DDD + Número)</label>
+      <input type="text" id="cfg-whatsapp" placeholder="5549999999999" oninput="atualizarPreview()" />
+
+      <h3>Ordem dos Blocos (Arraste no preview)</h3>
+      <div class="layer-list" id="lista-camadas"></div>
+    </aside>
+
+    <!-- Centro: Canvas Drag & Drop -->
+    <main class="canvas-area">
+      <div class="phone-frame">
+        <div class="drop-zone" id="canvas-blocos"></div>
+      </div>
+    </main>
+
+    <!-- Coluna Direita: Cadastro de Produtos -->
+    <aside class="sidebar right">
+      <h3>Novo Produto na Vitrine</h3>
+      <form id="form-produto">
+        <label>Nome do Produto</label>
+        <input type="text" id="prod-nome" placeholder="Ex.: Moletom Street" required />
+
+        <label>Preço (R$)</label>
+        <input type="number" step="0.01" id="prod-preco" placeholder="129.90" required />
+
+        <label>Categoria</label>
+        <input type="text" id="prod-categoria" placeholder="Ex.: Roupas" value="Destaques" />
+
+        <label>Estoque</label>
+        <input type="number" id="prod-estoque" value="10" />
+
+        <label>URL da Imagem (opcional)</label>
+        <input type="text" id="prod-img" placeholder="https://..." />
+
+        <button type="submit" style="width: 100%; justify-content: center;">+ Cadastrar Produto</button>
+      </form>
+
+      <h3>Produtos Cadastrados (<span id="count-prods">0</span>)</h3>
+      <div id="lista-produtos-admin">Carregando...</div>
+    </aside>
+  </div>
+
+  <script>
+    const API_URL = "http://localhost:8080/api";
+    const STORAGE_KEY = "zaploja_tema_v1";
+
+    const DEFAULT_CONFIG = {
+      nome: "Minha Loja Oficial",
+      slogan: "Peça pelo catálogo e finalize direto no WhatsApp",
+      banner: "Frete grátis para Fraiburgo em pedidos acima de R$ 100!",
+      sobre: "Atendimento rápido, produtos selecionados e sem burocracia.",
+      cor: "#16a34a",
+      whatsapp: "5549999999999",
+      blocos: [
+        { id: "hero", titulo: "Cabeçalho da Loja", visivel: true },
+        { id: "banner", titulo: "Faixa Promocional", visivel: true },
+        { id: "produtos", titulo: "Catálogo de Produtos", visivel: true },
+        { id: "sobre", titulo: "Sobre a Loja", visivel: true },
+        { id: "rodape", titulo: "Rodapé & WhatsApp", visivel: true }
+      ]
+    };
+
+    let config = JSON.parse(localStorage.getItem(STORAGE_KEY)) || structuredClone(DEFAULT_CONFIG);
+    let produtos = [];
+    let draggedId = null;
+
+    function preencherInputs() {
+      document.getElementById("cfg-nome").value = config.nome;
+      document.getElementById("cfg-slogan").value = config.slogan;
+      document.getElementById("cfg-banner").value = config.banner;
+      document.getElementById("cfg-sobre").value = config.sobre;
+      document.getElementById("cfg-cor").value = config.cor;
+      document.getElementById("cfg-whatsapp").value = config.whatsapp;
+    }
+
+    function lerInputs() {
+      config.nome = document.getElementById("cfg-nome").value;
+      config.slogan = document.getElementById("cfg-slogan").value;
+      config.banner = document.getElementById("cfg-banner").value;
+      config.sobre = document.getElementById("cfg-sobre").value;
+      config.cor = document.getElementById("cfg-cor").value;
+      config.whatsapp = document.getElementById("cfg-whatsapp").value;
+    }
+
+    function salvarTudo() {
+      lerInputs();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      alert("Personalização da loja salva!");
+    }
+
+    function resetarLayout() {
+      config = structuredClone(DEFAULT_CONFIG);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      preencherInputs();
+      atualizarPreview();
+    }
+
+    function toggleBloco(id) {
+      const b = config.blocos.find(x => x.id === id);
+      if (b) b.visivel = !b.visivel;
+      atualizarPreview();
+    }
+
+    function renderCamadas() {
+      const el = document.getElementById("lista-camadas");
+      el.innerHTML = config.blocos.map((b, idx) => `
+        <div class="layer-pill">
+          <span>${idx + 1}. ${b.titulo}</span>
+          <input type="checkbox" style="width:auto;margin:0;" ${b.visivel ? "checked" : ""} onchange="toggleBloco('${b.id}')" />
+        </div>
+      `).join("");
+    }
+
+    function renderBlocoHTML(bloco) {
+      if (bloco.id === "hero") {
+        return `
+          <div class="pv-hero" style="background:${config.cor};">
+            <h2>${config.nome || "Nome da Loja"}</h2>
+            <p>${config.slogan || ""}</p>
+          </div>
+        `;
+      }
+      if (bloco.id === "banner") {
+        return `<div class="pv-banner">${config.banner || "Promoção ativa"}</div>`;
+      }
+      if (bloco.id === "produtos") {
+        const cards = produtos.length
+          ? produtos.map(p => `
+              <div class="pv-card">
+                <img src="${p.imagemUrl || 'https://placehold.co/300x200/e2e8f0/475569?text=Produto'}" alt="${p.nome}" />
+                <div class="pv-card-body">
+                  <div class="pv-card-title">${p.nome}</div>
+                  <div class="pv-card-price" style="color:${config.cor};">R$ ${Number(p.preco || 0).toFixed(2)}</div>
+                </div>
+              </div>
+            `).join("")
+          : `<p style="grid-column:1/-1;text-align:center;color:#64748b;font-size:13px;">Cadastre produtos ao lado para aparecerem aqui.</p>`;
+        return `<div class="pv-grid">${cards}</div>`;
+      }
+      if (bloco.id === "sobre") {
+        return `
+          <div class="pv-about">
+            <strong>Sobre nós</strong><br/>
+            ${config.sobre || ""}
+          </div>
+        `;
+      }
+      if (bloco.id === "rodape") {
+        return `<div class="pv-footer">${config.nome} • Pedidos via WhatsApp (${config.whatsapp})</div>`;
+      }
+      return "";
+    }
+
+    function atualizarPreview() {
+      lerInputs();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      renderCamadas();
+
+      const canvas = document.getElementById("canvas-blocos");
+      canvas.innerHTML = config.blocos
+        .filter(b => b.visivel)
+        .map(b => `
+          <div class="block-item" draggable="true" data-id="${b.id}">
+            <span class="block-badge">⋮⋮ ${b.titulo}</span>
+            ${renderBlocoHTML(b)}
+          </div>
+        `).join("");
+
+      ativarDragAndDrop();
+    }
+
+    function ativarDragAndDrop() {
+      const items = document.querySelectorAll(".block-item");
+      items.forEach(item => {
+        item.addEventListener("dragstart", () => {
+          draggedId = item.dataset.id;
+          item.classList.add("dragging");
+        });
+        item.addEventListener("dragend", () => {
+          item.classList.remove("dragging");
+          draggedId = null;
+        });
+        item.addEventListener("dragover", e => e.preventDefault());
+        item.addEventListener("drop", e => {
+          e.preventDefault();
+          const targetId = item.dataset.id;
+          if (!draggedId || draggedId === targetId) return;
+
+          const fromIdx = config.blocos.findIndex(b => b.id === draggedId);
+          const toIdx = config.blocos.findIndex(b => b.id === targetId);
+          const [moved] = config.blocos.splice(fromIdx, 1);
+          config.blocos.splice(toIdx, 0, moved);
+          atualizarPreview();
+        });
+      });
+    }
+
+    async function carregarProdutos() {
+      try {
+        const resp = await fetch(`${API_URL}/produtos`);
+        produtos = await resp.json();
+        document.getElementById("count-prods").textContent = produtos.length;
+        document.getElementById("lista-produtos-admin").innerHTML = produtos.map(p => `
+          <div class="prod-mini">
+            <div>
+              <strong>${p.nome}</strong><br/>
+              <span style="color:#94a3b8;">${p.categoria || "Geral"} • Estoque: ${p.estoque ?? 0}</span>
+            </div>
+            <strong>R$ ${Number(p.preco || 0).toFixed(2)}</strong>
+          </div>
+        `).join("");
+        atualizarPreview();
+      } catch (e) {
+        document.getElementById("lista-produtos-admin").innerHTML =
+          `<p style="color:#f87171;font-size:12px;">API offline na porta 8080.</p>`;
+      }
+    }
+
+    document.getElementById("form-produto").addEventListener("submit", async e => {
+      e.preventDefault();
+      const body = {
+        nome: document.getElementById("prod-nome").value.trim(),
+        preco: Number(document.getElementById("prod-preco").value),
+        categoria: document.getElementById("prod-categoria").value.trim() || "Geral",
+        estoque: Number(document.getElementById("prod-estoque").value || 0),
+        imagemUrl: document.getElementById("prod-img").value.trim(),
+        ativo: true
+      };
+      const resp = await fetch(`${API_URL}/produtos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      if (resp.ok) {
+        e.target.reset();
+        document.getElementById("prod-categoria").value = "Destaques";
+        document.getElementById("prod-estoque").value = 10;
+        await carregarProdutos();
+      }
+    });
+
+    preencherInputs();
+    atualizarPreview();
+    carregarProdutos();
+  </script>
+</body>
+</html>

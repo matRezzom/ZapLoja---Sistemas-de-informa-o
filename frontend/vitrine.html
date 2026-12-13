@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vitrine — ZapLoja</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding-bottom: 90px;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .hero {
+      padding: 32px 20px;
+      border-radius: 16px;
+      color: #fff;
+      text-align: center;
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.15);
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 26px; }
+    .hero p { margin: 0; opacity: 0.92; font-size: 15px; }
+    .banner {
+      background: #fef3c7;
+      color: #92400e;
+      padding: 12px 16px;
+      border-radius: 12px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .search-box {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card img {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+      background: #e2e8f0;
+      display: block;
+    }
+    .card-body { padding: 12px; }
+    .card-cat { font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700; }
+    .card-title { font-size: 15px; font-weight: 700; margin: 4px 0; }
+    .card-price { font-size: 16px; font-weight: 800; margin-bottom: 10px; }
+    .btn-add {
+      width: 100%;
+      padding: 9px;
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .about {
+      background: #fff;
+      padding: 18px;
+      border-radius: 14px;
+      border: 1px solid #e2e8f0;
+      font-size: 14px;
+      color: #475569;
+    }
+    .footer {
+      text-align: center;
+      font-size: 13px;
+      color: #64748b;
+      padding: 12px;
+    }
+    .cart-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.2);
+    }
+    .cart-bar button {
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+    .modal {
+      background: #fff;
+      width: 100%;
+      max-width: 440px;
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .modal input {
+      width: 100%;
+      padding: 10px;
+      margin: 6px 0;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+    }
+    .cart-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="vitrine-root">Carregando vitrine...</div>
+
+  <div class="cart-bar">
+    <div>
+      <strong id="cart-count">0 itens</strong> • Total: <strong>R$ <span id="cart-total">0.00</span></strong>
+    </div>
+    <button onclick="abrirModal()">Ver Carrinho & Finalizar</button>
+  </div>
+
+  <div class="modal-bg" id="modal-carrinho">
+    <div class="modal">
+      <h2 style="margin-top:0;">Seu Pedido</h2>
+      <div id="modal-itens"></div>
+      <p><strong>Total: R$ <span id="modal-total">0.00</span></strong></p>
+      <input type="text" id="cli-nome" placeholder="Seu nome" />
+      <input type="text" id="cli-tel" placeholder="Seu WhatsApp" />
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button style="flex:1; padding:11px; border:none; border-radius:8px; background:#e2e8f0; font-weight:700; cursor:pointer;" onclick="fecharModal()">Fechar</button>
+        <button id="btn-enviar-zap" style="flex:2; padding:11px; border:none; border-radius:8px; background:#16a34a; color:#fff; font-weight:700; cursor:pointer;" onclick="finalizarCompra()">Enviar no WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "http://localhost:8080/api";
+    const STORAGE_KEY = "zaploja_tema_v1";
+
+    const config = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+      nome: "Minha Loja Oficial",
+      slogan: "Peça pelo catálogo e finalize direto no WhatsApp",
+      banner: "Frete grátis em pedidos acima de R$ 100!",
+      sobre: "Atendimento rápido, produtos selecionados e sem burocracia.",
+      cor: "#16a34a",
+      whatsapp: "5549999999999",
+      blocos: [
+        { id: "hero", visivel: true },
+        { id: "banner", visivel: true },
+        { id: "produtos", visivel: true },
+        { id: "sobre", visivel: true },
+        { id: "rodape", visivel: true }
+      ]
+    };
+
+    let produtos = [];
+    let carrinho = [];
+
+    function renderVitrine() {
+      const root = document.getElementById("vitrine-root");
+      document.title = config.nome || "ZapLoja";
+
+      root.innerHTML = config.blocos.filter(b => b.visivel).map(b => {
+        if (b.id === "hero") {
+          return `
+            <div class="hero" style="background:${config.cor};">
+              <h1>${config.nome}</h1>
+              <p>${config.slogan}</p>
+            </div>
+          `;
+        }
+        if (b.id === "banner") {
+          return `<div class="banner">${config.banner}</div>`;
+        }
+        if (b.id === "produtos") {
+          return `
+            <div>
+              <input class="search-box" type="text" id="busca-vitrine" placeholder="Buscar produto ou categoria..." oninput="filtrarProdutos()" />
+              <div class="grid" id="grid-produtos"></div>
+            </div>
+          `;
+        }
+        if (b.id === "sobre") {
+          return `<div class="about"><strong>Sobre a loja</strong><br/><br/>${config.sobre}</div>`;
+        }
+        if (b.id === "rodape") {
+          return `<div class="footer">${config.nome} • Catálogo online via ZapLoja</div>`;
+        }
+        return "";
+      }).join("");
+
+      filtrarProdutos();
+    }
+
+    function filtrarProdutos() {
+      const grid = document.getElementById("grid-produtos");
+      if (!grid) return;
+      const termo = (document.getElementById("busca-vitrine")?.value || "").toLowerCase();
+
+      const lista = produtos.filter(p =>
+        (p.nome && p.nome.toLowerCase().includes(termo)) ||
+        (p.categoria && p.categoria.toLowerCase().includes(termo))
+      );
+
+      grid.innerHTML = lista.length
+        ? lista.map(p => `
+            <div class="card">
+              <img src="${p.imagemUrl || 'https://placehold.co/400x260/e2e8f0/475569?text=ZapLoja'}" alt="${p.nome}" />
+              <div class="card-body">
+                <div class="card-cat">${p.categoria || "Geral"}</div>
+                <div class="card-title">${p.nome}</div>
+                <div class="card-price" style="color:${config.cor};">R$ ${Number(p.preco || 0).toFixed(2)}</div>
+                <button class="btn-add" style="background:${config.cor};" onclick="addCart(${p.id})">Adicionar ao carrinho</button>
+              </div>
+            </div>
+          `).join("")
+        : `<p style="grid-column:1/-1;text-align:center;color:#64748b;">Nenhum produto encontrado.</p>`;
+    }
+
+    function addCart(id) {
+      const p = produtos.find(x => x.id === id);
+      if (!p) return;
+      const item = carrinho.find(x => x.produtoId === id);
+      if (item) item.quantidade++;
+      else carrinho.push({ produtoId: p.id, nome: p.nome, preco: Number(p.preco || 0), quantidade: 1 });
+      atualizarBarraCarrinho();
+    }
+
+    function atualizarBarraCarrinho() {
+      const qtd = carrinho.reduce((acc, i) => acc + i.quantidade, 0);
+      const total = carrinho.reduce((acc, i) => acc + i.preco * i.quantidade, 0);
+      document.getElementById("cart-count").textContent = `${qtd} ${qtd === 1 ? "item" : "itens"}`;
+      document.getElementById("cart-total").textContent = total.toFixed(2);
+      document.getElementById("modal-total").textContent = total.toFixed(2);
+    }
+
+    function abrirModal() {
+      const box = document.getElementById("modal-itens");
+      if (carrinho.length === 0) {
+        box.innerHTML = "<p>Seu carrinho está vazio.</p>";
+      } else {
+        box.innerHTML = carrinho.map(i => `
+          <div class="cart-row">
+            <span>${i.quantidade}x ${i.nome}</span>
+            <strong>R$ ${(i.preco * i.quantidade).toFixed(2)}</strong>
+          </div>
+        `).join("");
+      }
+      document.getElementById("modal-carrinho").style.display = "flex";
+    }
+
+    function fecharModal() {
+      document.getElementById("modal-carrinho").style.display = "none";
+    }
+
+    async function finalizarCompra() {
+      if (carrinho.length === 0) return;
+      const nomeCliente = document.getElementById("cli-nome").value.trim();
+      const telefoneCliente = document.getElementById("cli-tel").value.trim();
+
+      const resp = await fetch(`${API_URL}/pedidos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nomeCliente,
+          telefoneCliente,
+          itens: carrinho.map(i => ({ produtoId: i.produtoId, quantidade: i.quantidade }))
+        })
+      });
+
+      if (!resp.ok) {
+        alert("Erro ao registrar pedido.");
+        return;
+      }
+
+      const data = await resp.json();
+      const numeroLoja = (config.whatsapp || "5549999999999").replace(/\D/g, "");
+      const urlFinal = `https://wa.me/${numeroLoja}?text=${encodeURIComponent(data.mensagemWhatsapp)}`;
+      window.open(urlFinal, "_blank");
+    }
+
+    async function init() {
+      try {
+        const resp = await fetch(`${API_URL}/produtos`);
+        if (!resp.ok) throw new Error("Erro na API");
+        produtos = await resp.json();
+      } catch (e) {
+        produtos = [];
+      }
+      renderVitrine();
+    }
+
+    init();
+  </script>
+</body>
+</html>

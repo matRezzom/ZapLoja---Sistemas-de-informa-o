@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZapLoja — Teste MVP</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 900px;
+      margin: 24px auto;
+      padding: 0 16px;
+      background: #f5f5f5;
+      color: #1c1c1c;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    h1, h2, h3 {
+      margin-top: 0;
+    }
+    input, button {
+      padding: 8px 10px;
+      margin: 4px 0;
+      border-radius: 6px;
+      border: 1px solid #bbb;
+      font-size: 14px;
+    }
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    button {
+      background: #16a34a;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover {
+      background: #15803d;
+    }
+    button.secondary {
+      background: #334155;
+    }
+    button.secondary:hover {
+      background: #1e293b;
+    }
+    .produto-item {
+      border-bottom: 1px solid #eee;
+      padding: 10px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .carrinho-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 14px;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px;
+      border-radius: 6px;
+      white-space: pre-wrap;
+      font-size: 13px;
+    }
+    .zap-link {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 10px 14px;
+      background: #128c7e;
+      color: #fff;
+      text-decoration: none;
+      border-radius: 6px;
+      font-weight: bold;
+    }
+    @media (max-width: 720px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>ZapLoja — Teste do Protótipo</h1>
+
+  <div class="card">
+    <h3>Cadastro rápido de produto (teste)</h3>
+    <form id="form-produto">
+      <input type="text" id="prod-nome" placeholder="Nome do produto (ex.: Camiseta Preta)" required />
+      <input type="number" step="0.01" id="prod-preco" placeholder="Preço (ex.: 79.90)" required />
+      <input type="number" id="prod-estoque" placeholder="Estoque (ex.: 10)" value="10" />
+      <input type="text" id="prod-categoria" placeholder="Categoria (ex.: Camisetas)" value="Geral" />
+      <button type="submit">Cadastrar produto</button>
+    </form>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Vitrine</h2>
+      <input type="text" id="busca" placeholder="Buscar produto..." oninput="renderProdutos()" />
+      <div id="lista-produtos">Carregando...</div>
+    </div>
+
+    <div class="card">
+      <h2>Carrinho & Checkout WhatsApp</h2>
+      <div id="lista-carrinho">Carrinho vazio.</div>
+      <p><strong>Total: R$ <span id="total-carrinho">0.00</span></strong></p>
+
+      <input type="text" id="cliente-nome" placeholder="Seu nome (opcional)" />
+      <input type="text" id="cliente-telefone" placeholder="Seu telefone (opcional)" />
+      <button id="btn-finalizar" onclick="finalizarPedido()">Gerar pedido no WhatsApp</button>
+      <button class="secondary" onclick="limparCarrinho()">Limpar</button>
+
+      <div id="resultado-pedido" style="display:none; margin-top:14px;">
+        <h3>Pedido criado #<span id="pedido-id"></span></h3>
+        <pre id="mensagem-zap"></pre>
+        <a id="link-zap" class="zap-link" href="#" target="_blank" rel="noopener noreferrer">
+          Abrir no WhatsApp
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "http://localhost:8080/api";
+    let produtos = [];
+    let carrinho = [];
+
+    async function carregarProdutos() {
+      try {
+        const resp = await fetch(`${API_URL}/produtos`);
+        if (!resp.ok) throw new Error("Falha ao buscar produtos");
+        produtos = await resp.json();
+        renderProdutos();
+      } catch (err) {
+        document.getElementById("lista-produtos").innerHTML =
+          `<p style="color:#b91c1c;">Erro ao conectar na API em ${API_URL}/produtos. Veja se o Spring Boot está rodando.</p>`;
+      }
+    }
+
+    function renderProdutos() {
+      const termo = document.getElementById("busca").value.trim().toLowerCase();
+      const container = document.getElementById("lista-produtos");
+
+      const filtrados = produtos.filter(p =>
+        (p.nome && p.nome.toLowerCase().includes(termo)) ||
+        (p.categoria && p.categoria.toLowerCase().includes(termo))
+      );
+
+      if (filtrados.length === 0) {
+        container.innerHTML = "<p>Nenhum produto encontrado.</p>";
+        return;
+      }
+
+      container.innerHTML = filtrados.map(p => `
+        <div class="produto-item">
+          <div>
+            <strong>${p.nome}</strong><br />
+            <small>${p.categoria || "Sem categoria"} • Estoque: ${p.estoque ?? "-"}</small><br />
+            <span><strong>R$ ${Number(p.preco || 0).toFixed(2)}</strong></span>
+          </div>
+          <button onclick="adicionarAoCarrinho(${p.id})">+ Adicionar</button>
+        </div>
+      `).join("");
+    }
+
+    function adicionarAoCarrinho(produtoId) {
+      const prod = produtos.find(p => p.id === produtoId);
+      if (!prod) return;
+
+      const existente = carrinho.find(item => item.produtoId === produtoId);
+      if (existente) {
+        existente.quantidade += 1;
+      } else {
+        carrinho.push({
+          produtoId: prod.id,
+          nome: prod.nome,
+          preco: Number(prod.preco || 0),
+          quantidade: 1
+        });
+      }
+      renderCarrinho();
+    }
+
+    function alterarQuantidade(produtoId, delta) {
+      const item = carrinho.find(i => i.produtoId === produtoId);
+      if (!item) return;
+      item.quantidade += delta;
+      if (item.quantidade <= 0) {
+        carrinho = carrinho.filter(i => i.produtoId !== produtoId);
+      }
+      renderCarrinho();
+    }
+
+    function limparCarrinho() {
+      carrinho = [];
+      renderCarrinho();
+    }
+
+    function renderCarrinho() {
+      const container = document.getElementById("lista-carrinho");
+      const totalEl = document.getElementById("total-carrinho");
+
+      if (carrinho.length === 0) {
+        container.innerHTML = "Carrinho vazio.";
+        totalEl.textContent = "0.00";
+        return;
+      }
+
+      let total = 0;
+      container.innerHTML = carrinho.map(item => {
+        const subtotal = item.preco * item.quantidade;
+        total += subtotal;
+        return `
+          <div class="carrinho-item">
+            <div>
+              <strong>${item.nome}</strong><br />
+              <small>${item.quantidade}x R$ ${item.preco.toFixed(2)} = R$ ${subtotal.toFixed(2)}</small>
+            </div>
+            <div>
+              <button class="secondary" onclick="alterarQuantidade(${item.produtoId}, -1)">-</button>
+              <button onclick="alterarQuantidade(${item.produtoId}, 1)">+</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      totalEl.textContent = total.toFixed(2);
+    }
+
+    document.getElementById("form-produto").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = {
+        nome: document.getElementById("prod-nome").value.trim(),
+        preco: Number(document.getElementById("prod-preco").value),
+        estoque: Number(document.getElementById("prod-estoque").value || 0),
+        categoria: document.getElementById("prod-categoria").value.trim() || "Geral",
+        imagemUrl: "",
+        ativo: true
+      };
+
+      const resp = await fetch(`${API_URL}/produtos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+
+      if (resp.ok) {
+        e.target.reset();
+        document.getElementById("prod-estoque").value = 10;
+        document.getElementById("prod-categoria").value = "Geral";
+        await carregarProdutos();
+      } else {
+        alert("Erro ao cadastrar produto.");
+      }
+    });
+
+    async function finalizarPedido() {
+      if (carrinho.length === 0) {
+        alert("Adicione pelo menos 1 item ao carrinho.");
+        return;
+      }
+
+      const payload = {
+        nomeCliente: document.getElementById("cliente-nome").value.trim(),
+        telefoneCliente: document.getElementById("cliente-telefone").value.trim(),
+        itens: carrinho.map(i => ({
+          produtoId: i.produtoId,
+          quantidade: i.quantidade
+        }))
+      };
+
+      const resp = await fetch(`${API_URL}/pedidos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (!resp.ok) {
+        alert("Erro ao criar pedido na API.");
+        return;
+      }
+
+      const data = await resp.json();
+      document.getElementById("pedido-id").textContent = data.pedidoId ?? "";
+      document.getElementById("mensagem-zap").textContent = data.mensagemWhatsapp ?? "";
+      const linkEl = document.getElementById("link-zap");
+      linkEl.href = data.linkWhatsapp ?? "#";
+      document.getElementById("resultado-pedido").style.display = "block";
+    }
+
+    carregarProdutos();
+  </script>
+</body>
+</html>
